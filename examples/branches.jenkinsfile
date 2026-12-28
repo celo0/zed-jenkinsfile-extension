@@ -1,0 +1,23 @@
+node('linux') {
+    stage('Checkout') {
+        checkout scm
+    }
+    stage('Test') {
+        if (
+            params.RUN_TESTS &&
+            env.BRANCH_NAME != null
+        ) {
+            switch (env.BRANCH_NAME) {
+                case 'main':
+                    sh 'make check'
+                    break
+                case 'staging':
+                    sh 'make integration'
+                    break
+                default:
+                    echo 'Running the smoke tests'
+                    sh 'make smoke'
+            }
+        }
+    }
+}

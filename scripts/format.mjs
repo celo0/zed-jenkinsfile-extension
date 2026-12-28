@@ -1,15 +1,66 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { dirname, join, resolve } from 'node:path';
 
 // Zed replaces the buffer with everything written to stdout.
 console.log = console.info = console.error;
 
 function loadGroovyLint() {
-    // Resolve the package through npm's global executable symlink.
-    const bin = execFileSync('which', ['npm-groovy-lint'], { encoding: 'utf8' }).trim();
-    return createRequire(realpathSync(bin))('npm-groovy-lint').default;
+    // Prefer the pinned local version. Keep existing global installations working.
+    let require = createRequire(import.meta.url);
+    try {
+        require.resolve('npm-groovy-lint');
+    } catch {
+        const bin = execFileSync('which', ['npm-groovy-lint'], { encoding: 'utf8' }).trim();
+        require = createRequire(realpathSync(bin));
+    }
+    return {
+        GroovyLint: require('npm-groovy-lint').default,
+        classpath: join(dirname(require.resolve('npm-groovy-lint')), 'java', 'groovy', 'lib', '*'),
+    };
+}
+
+// CodeNarc can change literal whitespace in shell scripts and data files.
+// Match the strings before applying any edit to the buffer.
+function finishFormatting(source, formatted, classpath, width) {
+    const alignCalls = Number.isInteger(width) && width > 0 &&
+        (formatted.includes('sh(') || formatted.includes('withCredentials('));
+    if (!alignCalls && (source === formatted || !/['"/]/.test(source))) return formatted;
+    const [before, after, padding] = JSON.parse(execFileSync('java', [
+        '-cp', classpath, 'groovy.ui.GroovyMain',
+        fileURLToPath(new URL('./inspectBuffers.groovy', import.meta.url)),
+    ], { input: JSON.stringify([source, formatted]), encoding: 'utf8' }));
+    if (before.length !== after.length) {
+        throw new Error('Formatting changed the number of Groovy strings.');
+    }
+
+    const edits = after.map(([start, end], index) => {
+        const original = source.slice(...before[index]);
+        const updated = formatted.slice(start, end);
+        // The formatter can also convert double quotes to single quotes.
+        // Refuse to splice a literal into a different expression if the
+        // remaining characters no longer match in order.
+        if (original.replace(/[\s'"]/g, '') !== updated.replace(/[\s'"]/g, '')) {
+            throw new Error('Could not safely match a formatted Groovy string.');
+        }
+        return [start, end, original];
+    });
+    if (alignCalls) {
+        for (const [start, base, closing] of padding) {
+            edits.push([start, start, ' '.repeat(closing ? base : base + width)]);
+        }
+        edits.sort(([a, b], [c, d]) => a - c || b - d);
+    }
+
+    let output = '';
+    let cursor = 0;
+    for (const [start, end, replacement] of edits) {
+        output += formatted.slice(cursor, start) + replacement;
+        cursor = end;
+    }
+    return output + formatted.slice(cursor);
 }
 
 async function format(source, filename) {
@@ -17,7 +68,7 @@ async function format(source, filename) {
     // quotes from option values, including the source text.
     if (!source.trim() || /^['"]/.test(source)) return source;
 
-    const GroovyLint = loadGroovyLint();
+    const { GroovyLint, classpath } = loadGroovyLint();
     const result = await new GroovyLint({
         source,
         sourcefilepath: resolve(filename || 'Jenkinsfile'),
@@ -33,7 +84,8 @@ async function format(source, filename) {
         const error = file?.errors?.find(e => !e.fixed && e.severity === 'error');
         throw new Error(result.error?.msg || error?.msg || 'Failed to format the Jenkinsfile.');
     }
-    return file.updatedSource;
+    const width = result.options?.rules?.Indentation?.spacesPerIndentLevel;
+    return finishFormatting(source, file.updatedSource, classpath, width);
 }
 
 try {

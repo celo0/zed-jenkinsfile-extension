@@ -1,9 +1,9 @@
 id = "jenkinsfile"
 name = "Jenkinsfile"
-version = "0.1.0"
+version = "0.2.0"
 schema_version = 1
 authors = ["celo0"]
-description = "Syntax highlighting, indentation, and stage navigation for Declarative and Scripted Jenkins pipelines."
+description = "Jenkins Pipeline highlighting, shell scripts, indentation, and stage navigation for Declarative and Scripted Jenkinsfiles."
 repository = "https://github.com/celo0/zed-jenkinsfile-extension"
 languages = ["languages/jenkinsfile"]
 

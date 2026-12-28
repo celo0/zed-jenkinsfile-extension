@@ -1,0 +1,21 @@
+pipeline {
+    agent any
+    tools {
+        maven 'maven_3.10.3'         //'maven_3.8.7'
+        jdk 'corretto-jdk1.8.0_514'  //'jdk_1.8_202'
+        ant 'ant_1.10'               //'ant_1.7'
+    }
+    stages {
+        stage('Build') {
+            steps {
+                echo "Building $env.JOB_NAME #${env.BUILD_NUMBER}"
+                sh '''
+                    set -eu
+                    if [ -f pom.xml ]; then
+                        mvn -B verify
+                    fi
+                '''
+            }
+        }
+    }
+}

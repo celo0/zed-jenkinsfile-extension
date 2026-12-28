@@ -1,0 +1,37 @@
+def announce(String number) {
+    echo "Releasing build ${number}"
+}
+
+pipeline {
+    agent none
+    parameters {
+        booleanParam(name: 'DEPLOY', defaultValue: false, description: 'Deploy the build')
+    }
+    stages {
+        stage('Release') {
+            when {
+                beforeAgent true
+                allOf {
+                    anyOf {
+                        branch 'main'
+                        buildingTag()
+                    }
+                    expression { return params.DEPLOY }
+                }
+            }
+            agent { label 'linux' }
+            steps {
+                sh(
+                    label: 'Check release',
+                    script: 'test -n "$BUILD_NUMBER"'
+                )
+                script {
+                    announce(env.BUILD_NUMBER)
+                }
+            }
+        }
+    }
+    post {
+        failure { echo "Release failed: $currentBuild.currentResult" }
+    }
+}
