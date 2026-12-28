@@ -1,0 +1,4 @@
+# Zed checks out and builds the Tree-sitter parser here.
+/grammars/
+
+.DS_Store

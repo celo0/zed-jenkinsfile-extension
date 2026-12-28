@@ -1,0 +1,12 @@
+id = "jenkinsfile"
+name = "Jenkinsfile"
+version = "0.1.0"
+schema_version = 1
+authors = ["celo0"]
+description = "Syntax highlighting, indentation, and stage navigation for Declarative and Scripted Jenkins pipelines."
+repository = "https://github.com/celo0/zed-jenkinsfile-extension"
+languages = ["languages/jenkinsfile"]
+
+[grammars.groovy]
+repository = "https://github.com/murtaza64/tree-sitter-groovy"
+rev = "86911590a8e46d71301c66468e5620d9faa5b6af"

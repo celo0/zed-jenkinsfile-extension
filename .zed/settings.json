@@ -1,0 +1,16 @@
+{
+  "file_types": {
+    "Jenkinsfile": ["Jenkinsfile", "JenkinsFile", "jenkinsfile", ".jenkinsfile", "*.jenkinsfile", "*.Jenkinsfile", "Jenkinsfile.*"]
+  },
+  "languages": {
+    "Jenkinsfile": {
+      "format_on_save": "on",
+      "formatter": {
+        "external": {
+          "command": "node",
+          "arguments": ["scripts/format.mjs", "{buffer_path}"]
+        }
+      }
+    }
+  }
+}
